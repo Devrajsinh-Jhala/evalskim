@@ -20,6 +20,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
+Homepage = "https://devrajsinh-jhala.github.io/evalskim/"
 Repository = "https://github.com/Devrajsinh-Jhala/evalskim"
 Issues = "https://github.com/Devrajsinh-Jhala/evalskim/issues"
 

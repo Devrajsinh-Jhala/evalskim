@@ -4,6 +4,10 @@
 
 Reads [Inspect AI](https://inspect.aisi.org.uk) `.eval` logs as tables, quickly and with little memory.
 
+**New to this?** [The website](https://devrajsinh-jhala.github.io/evalskim/) explains it from the start and has an example log to try.
+
+![Demo: evalskim skims a long log and counts the tools an AI used, then finishes in 0.09 seconds while Inspect's reader takes 8.3](https://devrajsinh-jhala.github.io/evalskim/demo.gif)
+
 Inspect's reader builds a Python object for every message and event. That is right for working with one sample, but slow
 when you only want to count tool calls over a folder of logs. evalskim streams each sample past a small buffer, keeps the
 columns you asked for, and reads several samples at once. It is written in Rust and doesn't need Inspect installed.

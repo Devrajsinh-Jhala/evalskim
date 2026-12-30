@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evalskim: turn huge AI test logs into simple tables</title>
+<meta name="description" content="When people test an AI agent, everything it does is saved in one huge log. evalskim skims that log and gives you a simple table. Free Python package, written in Rust.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Turn huge AI test logs into simple tables">
+<meta property="og:description" content="evalskim read 120 AI test runs in 0.09 seconds. The usual reader took 8.3.">
+<meta property="og:url" content="https://devrajsinh-jhala.github.io/evalskim/">
+<meta property="og:image" content="https://devrajsinh-jhala.github.io/evalskim/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://devrajsinh-jhala.github.io/evalskim/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111'/%3E%3Cpath d='M6 9h20M6 23h13' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M5 16h22' stroke='%23ffe500' stroke-width='6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--hi:#ffe500;--ink:#111;--soft:#55524a;--paper:#fff;--line:#dedbd0;--wash:#f7f5ec;--blue:#1d3fff;--grey:#8b887e;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(48px,7vw,100px) max(5vw,20px)}.in{max-width:1180px;margin-inline:auto}
+h1,h2,h3{font-weight:800;margin:0;line-height:1.06;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(40px,5.6vw,68px)}h2{font-size:clamp(30px,4vw,46px);max-width:20ch}h3{font-size:22px;line-height:1.2;letter-spacing:-.01em}
+p{margin:14px 0 0;max-width:62ch;text-wrap:pretty}.lead{font-size:clamp(18px,1.7vw,21px);line-height:1.5}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:2px}
+code,pre{font-family:var(--mono);font-size:.86em}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+mark{background:linear-gradient(98deg,transparent .4em,var(--hi) .5em,var(--hi) calc(100% - .3em),transparent calc(100% - .2em));color:inherit;padding:0 .35em;margin:0 -.35em}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;padding:10px max(5vw,20px,50vw - 590px)}
+nav b{font-size:24px;font-weight:800;letter-spacing:-.03em;margin-right:auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;font-size:16px;text-decoration:none}nav a:hover{text-decoration:underline}
+
+.hero{background:var(--hi);padding-block:clamp(36px,5vw,72px) clamp(48px,6vw,88px)}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px 56px;align-items:center}
+.get{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.cmd{display:flex;align-items:center;flex:0 1 310px;background:var(--ink);color:#fff;border-radius:8px;padding-left:20px;font-size:18px}.cmd code{flex:1}
+.cmd button,.btn{min-height:52px;padding:0 20px;font-weight:600;font-size:16px;border-radius:8px}
+.btn{display:inline-flex;align-items:center;text-decoration:none;border:2px solid var(--ink)}.btn:hover{background:var(--ink);color:var(--hi)}
+.free{font-size:16px;margin-top:16px}
+
+figure{margin:0}
+.stage{position:relative;height:440px;background:#fff;border:2px solid var(--ink);border-radius:14px;overflow:hidden}
+.ask{padding:16px 22px;border-bottom:2px solid var(--ink);font-weight:600;font-size:19px;line-height:1.3;height:62px;white-space:nowrap}
+.ask i{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-.18em;margin-left:2px}
+.scene{position:absolute;inset:62px 0 0;opacity:0}
+.say{position:absolute;left:22px;right:22px;bottom:14px;margin:0;font-size:15px;color:var(--soft);max-width:none}
+#read{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.log{position:relative;overflow:hidden;background:var(--wash);border-right:2px solid var(--ink)}
+.log>div{position:absolute;left:18px;top:0;font:400 12.5px/24px var(--mono);white-space:pre;color:#6d6a60;will-change:transform}
+.log span{display:block;height:24px}.log b{position:relative;font-weight:700;color:var(--ink);z-index:0}.log b i{position:absolute;z-index:-1;inset:2px -4px;background:var(--hi);transform-origin:left;transform:scaleX(0)}
+#slow{left:calc(55.6% + 22px)}.tally{padding:22px 22px 0}.tally div{padding:12px 0;border-bottom:1px solid var(--line)}
+.tally small{display:block;font-size:15px;color:var(--soft);line-height:1.3}.tally strong{font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+#race{padding:24px 22px 0}
+.lane+.lane{margin-top:20px}.lane header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:600;font-size:18px}
+.lane strong{font-size:38px;line-height:1;font-weight:800;letter-spacing:-.03em}
+.track{height:58px;margin-top:8px;background:var(--wash);border-radius:0 6px 6px 0}.track i{display:block;height:100%;width:0;background:var(--grey);border-radius:0 6px 6px 0}.lane.us .track i{background:var(--blue)}
+.win{margin:22px 0 0;font-weight:800;font-size:29px;line-height:1.15;letter-spacing:-.01em;opacity:0;max-width:none}
+figcaption{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:22px;font-size:15px;line-height:1.4}
+figcaption button{flex:none;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;font-weight:600;font-size:15px}figcaption button:hover{background:var(--ink);color:var(--hi)}
+
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 44px;margin:44px 0 0;padding:0;list-style:none}
+.steps svg{display:block;width:100%;height:auto;background:var(--wash);border-radius:12px;margin-bottom:22px}.steps p{margin-top:8px}
+
+.dark{background:var(--ink);color:#fff}.dark .lead{color:#d9d6cb}
+.play{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:28px 44px;margin-top:40px;align-items:start}
+.qs{display:grid;gap:10px}.qs button{text-align:left;min-height:60px;padding:14px 18px;border:2px solid #4a483f;border-radius:10px;font-weight:600;line-height:1.3}
+.qs button:hover{border-color:#fff}.qs button[aria-pressed=true]{background:var(--hi);border-color:var(--hi);color:var(--ink)}
+.out{background:#fff;color:var(--ink);border-radius:12px;overflow:hidden}.out pre{margin:0;padding:20px 22px;background:#26241e;color:#fff;overflow-x:auto;line-height:1.65;font-size:15px}
+.out table{width:100%;border-collapse:collapse}.out td,.out th{padding:13px 22px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.out th{font-size:15px;font-weight:600;color:var(--soft)}.out .n{text-align:right;font-weight:800;white-space:nowrap}.out p{padding:14px 22px 18px;margin:0;font-size:15px;color:var(--soft);max-width:none}
+
+.try{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:32px 44px;align-items:start}.try ol{margin:0;padding:0;list-style:none;display:grid;gap:26px}
+.try pre{margin:10px 0 0;padding:16px 20px;border-radius:8px;background:var(--ink);color:#fff;overflow-x:auto;font-size:15px;line-height:1.65}.hi{background:var(--hi)}
+
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 64px;margin-top:40px}.charts section>p{margin:4px 0 0;color:var(--soft);font-size:16px}
+.key{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:26px;font-weight:600;font-size:16px}.key span{display:flex;align-items:center;gap:10px}.key i{width:18px;height:18px;border-radius:4px}
+.set{margin-top:24px}.set h4{margin:0 0 6px;font-size:17px;font-weight:600}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 8.4em;gap:14px;align-items:center;margin-top:5px;font-size:15px;white-space:nowrap}.bar i{display:block;height:20px;border-radius:0 4px 4px 0;min-width:3px;background:var(--grey)}.bar.us{font-weight:600}.bar.us i{background:var(--blue)}
+.note{font-size:16px;color:var(--soft);margin-top:32px;max-width:80ch}
+
+.qa{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:28px 44px}details{border-top:2px solid var(--ink)}details:last-child{border-bottom:2px solid var(--ink)}
+summary{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:64px;padding:14px 0;font-weight:600;font-size:19px;line-height:1.3;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:28px;line-height:1}details[open] summary::after{content:"\2212"}
+details>*:not(summary){margin:0 0 18px}details ul{padding-left:22px}details li{margin-top:6px}dl dt{font-weight:600;margin-top:12px}dl dd{margin:2px 0 0;font-family:var(--mono);font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+footer{background:var(--ink);color:#d9d6cb;padding:36px max(5vw,20px);font-size:16px}footer .in{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}footer p{flex:1 1 380px;margin:0}footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:960px){.hero .in,.play,.try,.qa{grid-template-columns:minmax(0,1fr)}h2{max-width:none}}
+@media(max-width:760px){.steps,.charts{grid-template-columns:minmax(0,1fr)}.steps svg{max-width:420px}}
+@media(max-width:520px){body{font-size:17px}nav{gap:0 18px}nav b{flex:1 0 100%}.stage{height:440px}.ask{font-size:17px;padding-inline:14px;height:58px}.scene{inset:58px 0 0}#read{grid-template-columns:minmax(0,1fr);grid-template-rows:170px 1fr}.log{border-right:0;border-bottom:2px solid var(--ink)}.log>div{font-size:11.5px;left:12px}.tally{padding:4px 16px 0}.tally div{display:flex;justify-content:space-between;align-items:center;padding:7px 0}.tally strong{font-size:25px}.say,#slow{left:16px;right:16px;font-size:14px}#race{padding:20px 16px 0}.win{font-size:20px}.track{height:52px}.out td,.out th{padding-inline:16px}.bar{grid-template-columns:minmax(0,1fr) 7.6em}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><b>eval<mark>skim</mark></b><a href="#idea">What is it?</a><a href="#try">Try it</a><a href="#speed">Speed</a><a href="https://github.com/Devrajsinh-Jhala/evalskim">GitHub</a></nav>
+
+<header class="hero band">
+  <div class="in">
+    <div>
+      <h1>Turn huge AI test logs into simple tables</h1>
+      <p class="lead">When people test an AI agent, everything it says and does is saved in one enormous file. evalskim skims that file and pulls out just the parts you ask for.</p>
+      <div class="get"><div class="cmd"><code id="cmd">pip install evalskim</code><button id="copy" type="button">Copy</button></div><a class="btn" href="#try">Try an example</a></div>
+      <p class="free">Free and open source. For Python on Windows, Linux and macOS.</p>
+    </div>
+    <figure>
+      <div class="stage" id="stage" role="img" aria-label="Animated demo. The question is: which tools did the AI use most? evalskim skims a long log, highlights each tool the AI used and counts them: edited a file 4,012 times, ran Python code 4,001 times, ran a command 3,987 times. Then a race in real time: evalskim finishes in 0.09 seconds, the usual reader in 8.3 seconds, with the same answer.">
+        <div class="ask"><span id="q"></span><i id="caret"></i></div>
+        <div class="scene" id="read">
+          <div class="log"><div id="lines"></div></div>
+          <div class="tally"><div><small>Edited a file</small><strong data-n="4012">0</strong></div><div><small>Ran Python code</small><strong data-n="4001">0</strong></div><div><small>Ran a command</small><strong data-n="3987">0</strong></div></div>
+          <p class="say" id="slow">Slowed down so you can see it</p>
+        </div>
+        <div class="scene" id="race">
+          <div class="lane us"><header><span>evalskim</span><strong id="tu">0.00 s</strong></header><div class="track"><i id="bu"></i></div></div>
+          <div class="lane"><header><span>The usual reader</span><strong id="tt">0.0 s</strong></header><div class="track"><i id="bt"></i></div></div>
+          <p class="win" id="win"><mark>Same answer, over 90 times faster</mark></p>
+          <p class="say">This race runs in real time</p>
+        </div>
+      </div>
+      <figcaption><span>Times measured on a laptop with 120 made-up test runs. The log text shown is an example.</span><button type="button" id="toggle">Pause</button></figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band" id="idea"><div class="in">
+  <h2>New to this? Here is the whole idea.</h2>
+  <ol class="steps">
+    <li><svg viewBox="0 0 340 220" aria-hidden="true"><rect x="48" y="34" width="244" height="152" rx="12" fill="#fff" stroke="#111" stroke-width="3"/><path d="M48 70h244" stroke="#111" stroke-width="3"/><circle cx="68" cy="52" r="5" fill="#111"/><circle cx="86" cy="52" r="5" fill="#111"/><g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M72 97l8 8 14-16M72 129l8 8 14-16" stroke="#1d3fff"/><path d="M74 153l16 16M90 153l-16 16" stroke="#111"/></g><g stroke="#cfcbbd" stroke-width="9" stroke-linecap="round"><path d="M116 97h140M116 129h108M116 161h126"/></g></svg>
+      <h3>Someone tests an AI agent</h3><p>An AI agent doesn't just chat. It runs commands, edits files and uses tools. Before trusting one, people give it the same kinds of task again and again.</p></li>
+    <li><svg viewBox="0 0 340 220" aria-hidden="true"><g stroke="#111" stroke-width="3" fill="#fff"><path d="M112 20h152v170H112z"/><path d="M98 32h152v170H98z"/><path d="M84 44h152v176H84z"/></g><g stroke="#cfcbbd" stroke-width="6" stroke-linecap="round"><path d="M102 66h112M102 82h84M102 98h118M102 114h60M102 130h104M102 146h116M102 162h72M102 178h110M102 194h92M102 210h116"/></g></svg>
+      <h3>Every step is saved in a log</h3><p>Inspect, a free testing tool from the UK AI Security Institute and Meridian Labs, writes it all down. In our test, 120 runs made 24,120 messages. Nobody can read that by hand.</p></li>
+    <li><svg viewBox="0 0 340 220" aria-hidden="true"><g stroke="#cfcbbd" stroke-width="6" stroke-linecap="round"><path d="M28 48h100M28 72h76M28 144h112M28 168h70"/></g><path d="M22 96h104M22 120h72" stroke="#ffe500" stroke-width="18"/><path d="M28 96h92M28 120h60" stroke="#111" stroke-width="6" stroke-linecap="round"/><path d="M150 110h30m-10-10l10 10-10 10" fill="none" stroke="#1d3fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="200" y="48" width="116" height="124" rx="8" fill="#fff" stroke="#111" stroke-width="3"/><path d="M200 82h116M200 112h116M200 142h116M270 48v124" stroke="#111" stroke-width="3"/><path d="M201.500 49.500h113v31h-113z" fill="#ffe500"/><path d="M270 48v34" stroke="#111" stroke-width="3"/></svg>
+      <h3>evalskim finds your answer</h3><p>You say which parts you need. It skims the log like a person with a highlighter, skips the rest, and hands you a table you can sort, count or chart.</p></li>
+  </ol>
+</div></section>
+
+<section class="band dark" id="ask"><div class="in">
+  <h2>Pick a question. See the answer.</h2>
+  <p class="lead">Each one takes a line or two of Python. These are real results from the small made-up log below, where an AI tries four coding jobs, three times each.</p>
+  <div class="play"><div class="qs" id="qs"></div><div class="out" id="out" aria-live="polite"></div></div>
+</div></section>
+
+<section class="band hi" id="try"><div class="in try">
+  <div><h2>Try it in about a minute</h2><p class="lead">You don't need an AI or a log of your own. You only need Python 3.10 or newer.</p></div>
+  <ol>
+    <li><h3>Install it</h3><pre tabindex="0"><code>pip install "evalskim[pandas]"</code></pre></li>
+    <li><h3>Get the example log</h3><p>It's 12 KB and made up, so there is nothing private in it. <a href="example.eval" download>Download example.eval</a></p></li>
+    <li><h3>Ask it something</h3><pre tabindex="0"><code>import evalskim
+
+calls = evalskim.tool_calls("example.eval")
+print(calls.to_pandas()["function"].value_counts())</code></pre></li>
+  </ol>
+</div></section>
+
+<section class="band" id="speed"><div class="in">
+  <h2>How fast, and how much memory</h2>
+  <p class="lead">We asked evalskim and Inspect's own reader the same three questions. Shorter bars are better.</p>
+  <div class="key"><span><i style="background:var(--blue)"></i>evalskim</span><span><i style="background:var(--grey)"></i>Inspect's own reader</span></div>
+  <div class="charts" id="charts"></div>
+  <p class="note">Many runs gain the most, because evalskim reads several at once. The logs are made up, with random words as text, and were timed on a 4-core laptop, so yours will differ. Each figure is the middle of three tries, with the most memory used. For “load everything”, Inspect also loads detailed event records, which evalskim skips. <a href="https://github.com/Devrajsinh-Jhala/evalskim/blob/main/bench/compare.py">Run the same test yourself</a>.</p>
+</div></section>
+
+<section class="band" style="background:var(--wash)"><div class="in qa">
+  <h2>Good to know</h2>
+  <div>
+    <details open><summary>Does my data leave my computer?</summary><p>No. evalskim reads the file on your computer and never sends it anywhere. It also never changes the log.</p></details>
+    <details><summary>How do I know the answers are right?</summary><p>The tests compare every row with Inspect's own reader, on logs from three Inspect versions and 40 sets of random runs. They also feed it thousands of damaged files, which must give a clear error and never a crash. They run on Windows, Linux and macOS for every change.</p></details>
+    <details><summary>What can't it do?</summary><ul><li>It doesn't read events, such as the raw calls to the AI model. Use Inspect for those.</li><li>Older <code>.json</code> logs need converting to <code>.eval</code> first.</li><li>Logs stored online, such as on <code>s3://</code>, need downloading first.</li></ul></details>
+    <details><summary>What exactly can I get out of a log?</summary><p>Four tables. Each also has the log file, the task and the attempt number.</p><dl id="cols"></dl></details>
+    <details><summary>Why is it fast?</summary><p>It is written in Rust, a language made for speed. It reads the log through a small window instead of loading it whole, skips the parts you didn't ask for, and works on several runs at once.</p></details>
+    <details><summary>Do I need Rust or Inspect to use it?</summary><p>No. On Windows, Linux and Apple Silicon Macs, <code>pip install evalskim</code> is all you need. Intel Macs get a ready-made package from version 0.1.1.</p></details>
+  </div>
+</div></section>
+
+<footer><div class="in"><p>evalskim is free under the MIT licence. It is an independent project and not part of Inspect.</p><a href="https://github.com/Devrajsinh-Jhala/evalskim">Code on GitHub</a><a href="https://pypi.org/project/evalskim/">Package on PyPI</a><a href="https://github.com/Devrajsinh-Jhala/evalskim/issues">Report a problem</a></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x<.5?2*x*x:1-(2-2*x)**2/2;
+
+// The demo. at(t) draws the moment t, so the page and the GIF recorder show the same thing.
+const question='Which tools did the AI use most?';
+const text=['{"role": "user", "content": "Fix the login bug"}','{"role": "assistant", "content": "Looking now"',' "tool": *bash*, "input": "pytest -q"}','{"role": "tool", "content": "2 failed, 29 passed"}','{"role": "assistant", "content": "Found it"',' "tool": *text_editor*, "input": "src/app.py"}','{"role": "tool", "content": "Saved."}','{"model": "example", "input_tokens": 9312}','{"role": "assistant", "content": "Checking data"',' "tool": *python*, "input": "print(len(rows))"}','{"role": "tool", "content": "1204"}','{"role": "assistant", "content": "One more edit"',' "tool": *text_editor*, "input": "notes.md"}','{"role": "tool", "content": "Saved."}'];
+const rows=Array.from({length:12},()=>text).flat();
+$('lines').innerHTML=rows.map(r=>`<span>${r.replace(/\*(\w+)\*/,'<b><i></i>"$1"</b>')}</span>`).join('');
+const marks=[...$('lines').children].map((el,i)=>[el.querySelector('i'),i]).filter(m=>m[0]),tallies=[...document.querySelectorAll('.tally strong')];
+const READ=1.4,SWAP=5.9,GO=7,US=.09,THEM=8.3,END=GO+THEM+3.4;
+const at=t=>{
+  $('q').textContent=question.slice(0,Math.round(clamp((t-.2)/1)*question.length));$('caret').style.opacity=t<1.4?1:0;
+  const h=$('lines').parentNode.clientHeight,p=clamp((t-READ)/3.9),y=ease(p)*(rows.length*24-h)-8;
+  $('read').style.opacity=clamp((t-1.1)/.3)*(1-clamp((t-SWAP)/.35));$('race').style.opacity=clamp((t-SWAP-.35)/.35);
+  $('lines').style.transform=`translateY(${-y}px)`;
+  for(const [el,i] of marks)el.style.transform=`scaleX(${t<READ?0:clamp((y+h*.72-i*24)/46)})`;
+  for(const el of tallies)el.textContent=Math.round(el.dataset.n*ease(p)).toLocaleString('en-US');
+  const r=clamp(t-GO,0,THEM);
+  $('bu').style.width=Math.min(r,US)/THEM*100+'%';$('bt').style.width=r/THEM*100+'%';
+  $('tu').textContent=Math.min(r,US).toFixed(2)+' s';$('tt').textContent=r.toFixed(1)+' s';
+  $('win').style.opacity=clamp((t-GO-THEM-.1)/.3);
+};
+let now=0,last=0,on=false,seen=true;const btn=$('toggle');
+const tick=ms=>{if(!on)return;if(seen){now+=Math.min((ms-last)/1000,.1);if(now>END)now=0;at(now)}last=ms;requestAnimationFrame(tick)};
+const play=v=>{on=v;btn.textContent=v?'Pause':'Play';if(v){last=performance.now();requestAnimationFrame(tick)}};
+btn.addEventListener('click',()=>{if(!on&&now>=END-.05)now=0;play(!on)});
+const watch=new IntersectionObserver(e=>{seen=e[0].isIntersecting});watch.observe($('stage'));
+window.demo={at:t=>{play(false);at(t)},END};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){now=END;at(END);btn.textContent='Play'}else{at(0);play(true)}
+
+// Real output of evalskim 0.1.0 on example.eval.
+const asks=[
+["Which tools did the AI use most?",'calls = evalskim.tool_calls("example.eval").to_pandas()\ncalls["function"].value_counts()',["Tool","Times used"],[["bash (ran a command)","43"],["text_editor (edited a file)","19"],["python (ran Python code)","15"]],"It mostly ran commands."],
+["How many attempts worked?",'scores = evalskim.scores("example.eval").to_pandas()\nscores["value"].value_counts()',["Result","Attempts"],[["C (correct)","10"],["I (incorrect)","2"]],"10 of 12 attempts worked."],
+["Which job cost the most?",'runs = evalskim.samples("example.eval").to_pandas()\nruns.groupby("sample_id")["total_tokens"].sum()',["Job","Tokens"],[["fix-login-bug","36,480"],["sales-chart","46,080"],["sort-photos","51,840"],["speed-up-search","36,480"]],"Tokens are the small pieces of text that AI companies charge for. Sorting photos used the most."],
+["What did the AI say at the end?",'m = evalskim.messages("example.eval").to_pandas()\nm[m["role"] == "assistant"].groupby("sample_id")["text"].last()',["Job","Last message"],[["fix-login-bug","I couldn't finish this one."],["sales-chart","I saved the chart as sales.png. March was the best month."],["sort-photos","All 48 photos are now in folders named by year."],["speed-up-search","I added an index, so a search now takes 40 ms instead of 900 ms."]],"This is the last attempt at each job. It gave up on the login bug."]];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const show=i=>{const [,code,head,data,say]=asks[i],num=/^[\d,]+$/.test(data[0][1]);
+  $('out').innerHTML=`<pre tabindex="0"><code>${esc(code)}</code></pre><table><thead><tr><th scope="col">${head[0]}</th><th scope="col"${num?' class="n"':''}>${head[1]}</th></tr></thead><tbody>${data.map(r=>`<tr><td>${esc(r[0])}</td><td${num?' class="n"':''}>${esc(r[1])}</td></tr>`).join('')}</tbody></table><p>${say}</p>`;
+  [...$('qs').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))};
+$('qs').innerHTML=asks.map(a=>`<button type="button">${a[0]}</button>`).join('');[...$('qs').children].forEach((b,i)=>b.addEventListener('click',()=>show(i)));show(0);
+
+const data=[["120 test runs","63 MB of text when unpacked",[["Count the tools used",.09,50,8.3,115],["Read every message",.14,74,8,140],["Load everything",.11,86,12.2,351]]],["One very long run","293 MB of text when unpacked",[["Count the tools used",1.4,49,14,274],["Read every message",1.9,200,13.2,275],["Load everything",2,201,16.4,893]]]];
+const sec=s=>s.toFixed(s<1?2:1),bar=(c,s,mb)=>`<div class="bar ${c}"><i style="width:${s/16.4*100}%"></i><span>${sec(s)} s, ${mb} MB</span></div>`;
+$('charts').innerHTML=data.map(([t,size,q])=>`<section><h3>${t}</h3><p>${size}</p>${q.map(([n,a,am,b,bm])=>`<div class="set"><h4>${n}</h4>${bar('us',a,am)}${bar('',b,bm)}</div>`).join('')}</section>`).join('');
+$('cols').innerHTML=[["samples: one row per run","uuid, input, target, message_count, tool_call_count, input_tokens, output_tokens, total_tokens, total_time, working_time, started_at, completed_at, error, limit, metadata"],["messages: one row per message","message_index, message_id, role, source, model, text, reasoning, tool_call_count, tool_call_id, function, error_type, error"],["tool_calls: one row per tool used","message_index, call_index, tool_call_id, function, arguments, parse_error"],["scores: one row per score","scorer, value, value_type, value_number, answer, explanation, metadata"]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+$('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText($('cmd').textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren($('cmd'));b.textContent='Press Ctrl+C'}setTimeout(()=>b.textContent='Copy',2000)});
+}
+</script>
+</body>
+</html>
