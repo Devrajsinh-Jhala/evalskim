@@ -3,6 +3,7 @@
 import json
 import math
 from datetime import datetime
+from importlib.metadata import version
 
 from inspect_ai.log import read_eval_log
 
@@ -104,13 +105,19 @@ def _drop_nulls(value):
     return [_drop_nulls(v) for v in value] if isinstance(value, list) else value
 
 
+def rewrites_tc_text(log):
+    """Whether Inspect reads the text "tc://..." in this log back as "attachment://...".
+
+    Inspect 0.3.291 fixed that by storing such text differently, so logs written before then still
+    have the problem. evalskim leaves the text as it is in the log.
+    """
+    writer = read_eval_log(str(log), header_only=True).eval.packages.get("inspect_ai") or version("inspect_ai")
+    return tuple(int(n) for n in writer.split(".")[:3]) < (0, 3, 291)
+
+
 def _same(got, want, column):
     if got is None or want is None:
         return got is want
-    if column == "text" and got.startswith("tc://") and want.startswith("attachment://"):
-        # Text in an older log that only looks like an old-style reference. Inspect changes its
-        # prefix while looking it up and doesn't change it back. evalskim leaves the text alone.
-        got = got.replace("tc://", "attachment://", 1)
     if column in ("started_at", "completed_at"):
         # Inspect rewrites these in UTC. evalskim gives the log's own text.
         return datetime.fromisoformat(got) == datetime.fromisoformat(want)
@@ -125,11 +132,20 @@ def _same(got, want, column):
     return got == want and type(got) is type(want)
 
 
-def compare(got, want, name):
+def _swap_tc(value):
+    if isinstance(value, dict):
+        return {_swap_tc(k): _swap_tc(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_swap_tc(v) for v in value]
+    return value.replace("tc://", "attachment://") if isinstance(value, str) else value
+
+
+def compare(got, want, name, tc_rewritten):
     """`got` is an evalskim.Table, `want` a list of rows from `expected`."""
     got = got.to_pyarrow().to_pylist()
     assert len(got) == len(want), f"{name}: {len(got)} rows, Inspect has {len(want)}"
     for i, (g, w) in enumerate(zip(got, want)):
         assert list(g) == list(w), f"{name}: columns differ"
         for column in w:
-            assert _same(g[column], w[column], column), f"{name} row {i} {column}: got {g[column]!r}, Inspect has {w[column]!r}"
+            same = _same(g[column], w[column], column) or (tc_rewritten and _same(_swap_tc(g[column]), _swap_tc(w[column]), column))
+            assert same, f"{name} row {i} {column}: got {g[column]!r}, Inspect has {w[column]!r}"

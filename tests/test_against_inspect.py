@@ -23,7 +23,7 @@ from inspect_ai.model import (  # noqa: E402
 )
 from inspect_ai.scorer import Score  # noqa: E402
 from inspect_ai.tool import ToolCall, ToolCallError  # noqa: E402
-from oracle import compare, expected  # noqa: E402
+from oracle import compare, expected, rewrites_tc_text  # noqa: E402
 
 LOGS = sorted((Path(__file__).parent / "logs").rglob("*.eval"))
 TABLES = evalskim.Tables._fields
@@ -31,12 +31,12 @@ TABLES = evalskim.Tables._fields
 
 @pytest.mark.parametrize("log", LOGS, ids=lambda p: f"{p.parent.name}-{p.stem}")
 def test_logs_written_by_inspect(log):
-    want = expected(log)
+    want, tc = expected(log), rewrites_tc_text(log)
     tables = evalskim.read(log)
     for name in TABLES:
         assert want[name], f"{name}: the log should have some rows"
-        compare(getattr(tables, name), want[name], name)
-        compare(getattr(evalskim, name)(log), want[name], name)
+        compare(getattr(tables, name), want[name], name, tc)
+        compare(getattr(evalskim, name)(log), want[name], name, tc)
 
 
 class Maker:
@@ -141,7 +141,7 @@ def test_random_samples(seed, tmp_path):
     spec = EvalSpec(created="2026-12-30T00:00:00+00:00", task="t", dataset=EvalDataset(), model="m", config=EvalConfig())
     path = tmp_path / "random.eval"
     write_eval_log(EvalLog(eval=spec, status="success", samples=samples), str(path))
-    want = expected(path)
+    want, tc = expected(path), rewrites_tc_text(path)
     tables = evalskim.read(path)
     for name in TABLES:
-        compare(getattr(tables, name), want[name], name)
+        compare(getattr(tables, name), want[name], name, tc)

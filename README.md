@@ -88,7 +88,8 @@ The tests compare every row and column with Inspect's own reader, on logs writte
 on 40 sets of random samples. They also read thousands of damaged files. Two differences are deliberate:
 
 - `started_at` and `completed_at` keep the time zone in the log. Inspect converts them to UTC.
-- In older logs, text that happens to start with `tc://` stays as written. Inspect changes it to `attachment://`.
+- In logs from before Inspect 0.3.291, text that happens to start with `tc://` stays as written. Inspect changes it to
+  `attachment://`.
 
 Both sets run on Windows, Linux and macOS for every change.
 
@@ -102,4 +103,4 @@ pytest -n auto
 cargo test
 ```
 
-MIT licence.
+MIT licence. evalskim is an independent project and not part of Inspect AI.
