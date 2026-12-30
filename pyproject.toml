@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "evalskim"
-description = "Fast, low-memory reader for Inspect AI .eval logs"
+description = "Turn huge Inspect AI .eval logs into simple tables, quickly and with little memory"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -15,6 +15,11 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Programming Language :: Rust",
 ]
 dependencies = []

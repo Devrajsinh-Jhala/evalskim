@@ -20,7 +20,6 @@ jobs:
           - { name: linux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: auto, try: true }
           - { name: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64, manylinux: auto, try: true }
           - { name: linux-musl-x86_64, os: ubuntu-latest, target: x86_64, manylinux: musllinux_1_2, try: false }
-          - { name: macos-arm64-and-intel, os: macos-latest, target: aarch64, manylinux: "off", try: true }
           - { name: windows-x86_64, os: windows-latest, target: x64, manylinux: "off", try: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,13 +32,6 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
-          args: --release --out dist
-      # On the same machine, because a second Mac is often not free and would hold up the release.
-      - name: Build the Intel Mac package too
-        if: runner.os == 'macOS'
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          target: x86_64
           args: --release --out dist
       - name: Install the package and read a log with it
         if: matrix.try
@@ -69,10 +61,9 @@ jobs:
           path: dist
           if-no-files-found: error
 
-  # Only when run by hand, so that a real release never waits for an Intel Mac.
-  try-intel-mac:
-    if: github.event_name == 'workflow_dispatch'
-    needs: wheels
+  # GitHub sometimes has no Mac free for a long time, so the Mac packages are built and published
+  # on their own. If that part fails, re-run only the failed jobs: the rest is already out.
+  mac:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,12 +72,26 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Build for Intel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
-          name: package-macos-arm64-and-intel
+          target: x86_64
+          args: --release --out dist
+      - name: Build for Apple Silicon
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          target: aarch64
+          args: --release --out dist
+      - name: Install the package and read a log with it
+        run: |
+          python -m pip install --no-index --find-links dist evalskim
+          python -c "import evalskim; assert len(evalskim.samples('tests/logs')) == 30"
+          file target/*/release/*.dylib && ls dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-package
           path: dist
-      - run: python -m pip install --no-index --find-links dist evalskim
-      - run: python -c "import evalskim; assert len(evalskim.samples('tests/logs')) == 30"
+          if-no-files-found: error
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -105,4 +110,20 @@ jobs:
           merge-multiple: true
       - name: Check that the tag matches the version
         run: ls dist && test -f "dist/evalskim-${GITHUB_REF_NAME#v}.tar.gz"
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  publish-mac:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [publish, mac]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/evalskim/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-package
+          path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

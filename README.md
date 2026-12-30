@@ -1,36 +1,71 @@
 # evalskim
 
-[![CI](https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/ci.yml/badge.svg)](https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/evalskim?color=1d3fff)](https://pypi.org/project/evalskim/)
+[![Python](https://img.shields.io/pypi/pyversions/evalskim?color=1d3fff)](https://pypi.org/project/evalskim/)
+[![CI](https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/ci.yml)
+[![Mac tests](https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/mac.yml/badge.svg?branch=main)](https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/mac.yml)
+[![Licence: MIT](https://img.shields.io/pypi/l/evalskim?color=1d3fff)](https://github.com/Devrajsinh-Jhala/evalskim/blob/main/LICENSE)
 
-Reads [Inspect AI](https://inspect.aisi.org.uk) `.eval` logs as tables, quickly and with little memory.
+**Turn huge AI test logs into simple tables.**
 
-**New to this?** [The website](https://devrajsinh-jhala.github.io/evalskim/) explains it from the start and has an example log to try.
+When people test an AI agent with [Inspect](https://inspect.aisi.org.uk), everything it says and does is saved in a `.eval`
+log. evalskim skims that log and gives you just the parts you ask for, as a table for pandas, Polars or pyarrow.
 
 ![Demo: evalskim skims a long log and counts the tools an AI used, then finishes in 0.09 seconds while Inspect's reader takes 8.3](https://devrajsinh-jhala.github.io/evalskim/demo.gif)
 
-Inspect's reader builds a Python object for every message and event. That is right for working with one sample, but slow
-when you only want to count tool calls over a folder of logs. evalskim streams each sample past a small buffer, keeps the
-columns you asked for, and reads several samples at once. It is written in Rust and doesn't need Inspect installed.
+[Website](https://devrajsinh-jhala.github.io/evalskim/) ·
+[Watch the short video](https://devrajsinh-jhala.github.io/evalskim/#video) ·
+[PyPI](https://pypi.org/project/evalskim/) ·
+[GitHub](https://github.com/Devrajsinh-Jhala/evalskim)
+
+## Install
 
 ```sh
-pip install evalskim            # add [pandas] or [polars] for to_pandas() or to_polars()
+pip install "evalskim[pandas]"
 ```
 
-There are ready-made packages for Windows, Linux and macOS (Intel Macs from version 0.1.1). Anywhere else, pip builds it from
-source, which needs [Rust](https://rustup.rs) and a C compiler.
+Use `evalskim[polars]` for Polars, or plain `evalskim` if you already have the library you want. You need Python 3.10 or
+newer. There are ready-made packages for Windows, Linux and macOS. Anywhere else, pip builds it from source, which needs
+[Rust](https://rustup.rs) and a C compiler.
+
+## Try it in a minute
+
+You don't need a log of your own. Download the small made-up
+[example.eval](https://devrajsinh-jhala.github.io/evalskim/example.eval), then run this next to it:
 
 ```python
 import evalskim
 
-calls = evalskim.tool_calls("logs/", columns=["sample_id", "function"])
-calls.to_pandas()["function"].value_counts()
+calls = evalskim.tool_calls("example.eval").to_pandas()
+print(calls["function"].value_counts())
 ```
 
-## Tables
+```text
+function
+bash           43
+text_editor    19
+python         15
+```
+
+More questions you can ask the same log:
+
+```python
+# How many attempts worked? (C is correct, I is incorrect)
+evalskim.scores("example.eval").to_pandas()["value"].value_counts()
+
+# Which task used the most tokens?
+evalskim.samples("example.eval").to_pandas().groupby("sample_id")["total_tokens"].sum()
+
+# What did the AI say at the end of each task?
+messages = evalskim.messages("example.eval").to_pandas()
+messages[messages["role"] == "assistant"].groupby("sample_id")["text"].last()
+```
+
+## What you can read
 
 | Function | One row per | Columns |
 |---|---|---|
-| `samples` | sample | `uuid`, `input`, `target`, `message_count`, `tool_call_count`, `input_tokens`, `output_tokens`, `total_tokens`, `total_time`, `working_time`, `started_at`, `completed_at`, `error`, `limit`, `metadata` |
+| `samples` | sample (one test run) | `uuid`, `input`, `target`, `message_count`, `tool_call_count`, `input_tokens`, `output_tokens`, `total_tokens`, `total_time`, `working_time`, `started_at`, `completed_at`, `error`, `limit`, `metadata` |
 | `messages` | message in the final conversation | `message_index`, `message_id`, `role`, `source`, `model`, `text`, `reasoning`, `tool_call_count`, `tool_call_id`, `function`, `error_type`, `error` |
 | `tool_calls` | tool call the model made | `message_index`, `call_index`, `tool_call_id`, `function`, `arguments`, `parse_error` |
 | `scores` | scorer, per sample | `scorer`, `value`, `value_type`, `value_number`, `answer`, `explanation`, `metadata` |
@@ -39,7 +74,7 @@ Every table also starts with `log_file`, `sample_id` and `epoch`.
 
 - **Logs** can be a file, a folder (searched recursively), or a list of either.
 - **Results** convert with `to_pandas()`, `to_polars()` or `to_pyarrow()`. They also work directly with anything that accepts Arrow data.
-- **`columns`** limits the work as well as the result, so name only what you need.
+- **`columns`** limits the work as well as the result, so name only what you need: `evalskim.messages("logs/", columns=["role", "text"])`.
 - **Structured values** such as `arguments` and `metadata` are JSON text.
 
 Three more functions:
@@ -76,7 +111,12 @@ Read these with care:
 - For "everything", Inspect also loads events, which evalskim doesn't read.
 - One sample is read on one thread, so a log with a single huge sample gains less.
 
-Run `python bench/compare.py` to measure your own computer.
+**Why it is faster:** Inspect's reader builds a Python object for every message and event. That is right for working with one
+sample, but slow for counting things over a folder of logs. evalskim is written in Rust. It streams each sample past a small
+buffer, keeps only the columns you asked for, and reads several samples at once.
+
+Run [`python bench/compare.py`](https://github.com/Devrajsinh-Jhala/evalskim/blob/main/bench/compare.py) to measure your own
+computer.
 
 ## What it doesn't do
 
@@ -84,7 +124,7 @@ Run `python bench/compare.py` to measure your own computer.
 - **Older `.json` logs** need converting first: `inspect log convert --to eval`.
 - **Remote logs** (`s3://` and the like) need downloading first.
 - **Chunked samples**, a layout Inspect is still working on, raise an error.
-- It never writes logs.
+- It never writes logs, and it never sends your data anywhere.
 
 ## How it is checked
 
@@ -95,16 +135,20 @@ on 40 sets of random samples. They also read thousands of damaged files. Two dif
 - In logs from before Inspect 0.3.291, text that happens to start with `tc://` stays as written. Inspect changes it to
   `attachment://`.
 
-Both sets run on Windows, Linux and macOS for every change.
+Both sets run on Windows, Linux (Intel and Arm) and macOS (Apple Silicon and Intel) for every change to the code.
 
 ## Develop
 
 You need [Rust](https://rustup.rs) and a C compiler.
 
 ```sh
+git clone https://github.com/Devrajsinh-Jhala/evalskim
+cd evalskim
 pip install -e ".[test]"
 pytest -n auto
 cargo test
 ```
+
+Found a problem, or a log it can't read? [Open an issue](https://github.com/Devrajsinh-Jhala/evalskim/issues).
 
 MIT licence. evalskim is an independent project and not part of Inspect AI.

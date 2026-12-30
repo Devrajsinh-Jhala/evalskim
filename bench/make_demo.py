@@ -23,17 +23,23 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as folder:
     page.evaluate("demo.at(3.6)")
     page.screenshot(path=DOCS / "share.png")
 
-    page.add_style_tag(content="#stage{position:fixed;inset:0 auto auto 0;width:760px;z-index:9;border-radius:0}")
-    frames, t, end = [], 0.0, page.evaluate("demo.END")
-    while t < end - 3:
-        step = 0.07 if t < 7 else 0.1  # GIF times are whole hundredths of a second
+    page.add_style_tag(content="#slow{display:block!important}#stage{position:fixed;inset:0 auto auto 0;width:760px;z-index:9;border-radius:0}")
+    frames, end = [], page.evaluate("demo.END")
+
+    def shoot(t: float, seconds: float) -> float:
         page.evaluate(f"demo.at({t})")
         page.screenshot(path=f"{folder}/{len(frames)}.png", clip={"x": 0, "y": 0, "width": 760, "height": 440})
-        frames.append(step)
-        t = round(t + step, 2)
-    page.evaluate("demo.at(demo.END)")
-    page.screenshot(path=f"{folder}/{len(frames)}.png", clip={"x": 0, "y": 0, "width": 760, "height": 440})
-    frames.append(3.2)
+        frames.append(seconds)
+        return round(t + seconds, 2)
+
+    # Start with the log on screen, because the first frame is what people see while a GIF loads.
+    start = t = 1.72
+    while t < end - 3:
+        t = shoot(t, 0.08 if t < 7 else 0.12)
+    shoot(end, 3.2)
+    t = 0.0
+    while t < start:
+        t = shoot(t, 0.08)
     browser.close()
 
     lines = [f"file '{i}.png'\nduration {step}" for i, step in enumerate(frames)] + [f"file '{len(frames) - 1}.png'"]
