@@ -1,0 +1,9 @@
+/target
+__pycache__/
+*.pyd
+*.so
+*.pdb
+.pytest_cache/
+/dist
+/bench/logs/
+.venv/

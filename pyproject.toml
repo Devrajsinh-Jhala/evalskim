@@ -1,0 +1,39 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "evalskim"
+description = "Fast, low-memory reader for Inspect AI .eval logs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dynamic = ["version"]
+keywords = ["inspect-ai", "evals", "llm", "agents", "arrow"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Devrajsinh-Jhala/evalskim"
+Issues = "https://github.com/Devrajsinh-Jhala/evalskim/issues"
+
+[project.optional-dependencies]
+pandas = ["pandas", "pyarrow"]
+polars = ["polars"]
+test = ["pytest", "pytest-xdist", "psutil", "inspect-ai", "pandas", "pyarrow", "polars"]
+
+[tool.maturin]
+module-name = "evalskim._native"
+python-source = "python"
+features = ["python"]
+strip = true
+exclude = ["**/.pytest_cache/**", "**/__pycache__/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
