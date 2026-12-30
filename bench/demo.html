@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The demo that make_demo.py records</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--hi:#ffe500;--ink:#111;--soft:#55524a;--paper:#fff;--line:#dedbd0;--wash:#f7f5ec;--blue:#1d3fff;--grey:#8b887e;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+p{margin:14px 0 0;max-width:62ch;text-wrap:pretty}.lead{font-size:clamp(18px,1.7vw,21px);line-height:1.5}
+mark{background:linear-gradient(98deg,transparent .4em,var(--hi) .5em,var(--hi) calc(100% - .3em),transparent calc(100% - .2em));color:inherit;padding:0 .35em;margin:0 -.35em}
+.stage{position:relative;height:440px;background:#fff;border:2px solid var(--ink);border-radius:14px;overflow:hidden}
+.ask{padding:16px 22px;border-bottom:2px solid var(--ink);font-weight:600;font-size:19px;line-height:1.3;height:62px;white-space:nowrap}
+.ask i{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-.18em;margin-left:2px}
+.scene{position:absolute;inset:62px 0 0;opacity:0}
+.say{position:absolute;left:22px;right:22px;bottom:14px;margin:0;font-size:15px;color:var(--soft);max-width:none}
+#read{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.log{position:relative;overflow:hidden;background:var(--wash);border-right:2px solid var(--ink)}
+.log>div{position:absolute;left:18px;top:0;font:400 12.5px/24px var(--mono);white-space:pre;color:#6d6a60;will-change:transform}
+.log span{display:block;height:24px}.log b{position:relative;font-weight:700;color:var(--ink);z-index:0}.log b i{position:absolute;z-index:-1;inset:2px -4px;background:var(--hi);transform-origin:left;transform:scaleX(0)}
+#slow{left:calc(55.6% + 22px)}.tally{padding:22px 22px 0}.tally div{padding:12px 0;border-bottom:1px solid var(--line)}
+.tally small{display:block;font-size:15px;color:var(--soft);line-height:1.3}.tally strong{font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+#race{padding:24px 22px 0}
+.lane+.lane{margin-top:20px}.lane header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:600;font-size:18px}
+.lane strong{font-size:38px;line-height:1;font-weight:800;letter-spacing:-.03em}
+.track{height:58px;margin-top:8px;background:var(--wash);border-radius:0 6px 6px 0}.track i{display:block;height:100%;width:0;background:var(--grey);border-radius:0 6px 6px 0}.lane.us .track i{background:var(--blue)}
+.win{margin:22px 0 0;font-weight:800;font-size:29px;line-height:1.15;letter-spacing:-.01em;opacity:0;max-width:none}
+body{margin:0;font:400 18px/1.55 "Schibsted Grotesk",system-ui,sans-serif}.stage{width:760px;border-radius:0}
+</style>
+</head>
+<body>
+<div class="stage" id="stage" role="img" aria-label="Animated demo. The question is: which tools did the AI use most? evalskim skims a long log, highlights each tool the AI used and counts them: edited a file 4,012 times, ran Python code 4,001 times, ran a command 3,987 times. Then a race in real time: evalskim finishes in 0.09 seconds, the usual reader in 8.3 seconds, with the same answer.">
+        <div class="ask"><span id="q"></span><i id="caret"></i></div>
+        <div class="scene" id="read">
+          <div class="log"><div id="lines"></div></div>
+          <div class="tally"><div><small>Edited a file</small><strong data-n="4012">0</strong></div><div><small>Ran Python code</small><strong data-n="4001">0</strong></div><div><small>Ran a command</small><strong data-n="3987">0</strong></div></div>
+          <p class="say" id="slow">Slowed down so you can see it</p>
+        </div>
+        <div class="scene" id="race">
+          <div class="lane us"><header><span>evalskim</span><strong id="tu">0.00 s</strong></header><div class="track"><i id="bu"></i></div></div>
+          <div class="lane"><header><span>The usual reader</span><strong id="tt">0.0 s</strong></header><div class="track"><i id="bt"></i></div></div>
+          <p class="win" id="win"><mark>Same answer, over 90 times faster</mark></p>
+          <p class="say">This race runs in real time</p>
+        </div>
+      </div>
+<script>
+const $=id=>document.getElementById(id),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x<.5?2*x*x:1-(2-2*x)**2/2;
+
+// The demo. at(t) draws the moment t, so the page and the GIF recorder show the same thing.
+const question='Which tools did the AI use most?';
+const text=['{"role": "user", "content": "Fix the login bug"}','{"role": "assistant", "content": "Looking now"',' "tool": *bash*, "input": "pytest -q"}','{"role": "tool", "content": "2 failed, 29 passed"}','{"role": "assistant", "content": "Found it"',' "tool": *text_editor*, "input": "src/app.py"}','{"role": "tool", "content": "Saved."}','{"model": "example", "input_tokens": 9312}','{"role": "assistant", "content": "Checking data"',' "tool": *python*, "input": "print(len(rows))"}','{"role": "tool", "content": "1204"}','{"role": "assistant", "content": "One more edit"',' "tool": *text_editor*, "input": "notes.md"}','{"role": "tool", "content": "Saved."}'];
+const rows=Array.from({length:12},()=>text).flat();
+$('lines').innerHTML=rows.map(r=>`<span>${r.replace(/\*(\w+)\*/,'<b><i></i>"$1"</b>')}</span>`).join('');
+const marks=[...$('lines').children].map((el,i)=>[el.querySelector('i'),i]).filter(m=>m[0]),tallies=[...document.querySelectorAll('.tally strong')];
+const READ=1.4,SWAP=5.9,GO=7,US=.09,THEM=8.3,END=GO+THEM+3.4;
+const at=t=>{
+  $('q').textContent=question.slice(0,Math.round(clamp((t-.2)/1)*question.length));$('caret').style.opacity=t<1.4?1:0;
+  const h=$('lines').parentNode.clientHeight,p=clamp((t-READ)/3.9),y=ease(p)*(rows.length*24-h)-8;
+  $('read').style.opacity=clamp((t-1.1)/.3)*(1-clamp((t-SWAP)/.35));$('race').style.opacity=clamp((t-SWAP-.35)/.35);
+  $('lines').style.transform=`translateY(${-y}px)`;
+  for(const [el,i] of marks)el.style.transform=`scaleX(${t<READ?0:clamp((y+h*.72-i*24)/46)})`;
+  for(const el of tallies)el.textContent=Math.round(el.dataset.n*ease(p)).toLocaleString('en-US');
+  const r=clamp(t-GO,0,THEM);
+  $('bu').style.width=Math.min(r,US)/THEM*100+'%';$('bt').style.width=r/THEM*100+'%';
+  $('tu').textContent=Math.min(r,US).toFixed(2)+' s';$('tt').textContent=r.toFixed(1)+' s';
+  $('win').style.opacity=clamp((t-GO-THEM-.1)/.3);
+};
+window.demo={at,END};
+at(0);
+</script>
+</body>
+</html>

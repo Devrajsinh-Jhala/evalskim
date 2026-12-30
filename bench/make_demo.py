@@ -1,9 +1,9 @@
-"""Records docs/demo.gif and docs/share.png from the demo on the landing page.
+"""Records docs/demo.gif from bench/demo.html, and docs/share.png from the website.
 
     pip install playwright pillow      # and ffmpeg, plus Edge or Chrome
     python bench/make_demo.py
 
-The page draws any moment of the demo on request, so the race in the GIF lasts exactly as long as
+demo.html draws any moment of the demo on request, so the race in the GIF lasts exactly as long as
 the measured times.
 """
 
@@ -19,11 +19,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as folder:
     browser = p.chromium.launch(channel="msedge")
     page = browser.new_page(viewport={"width": 1200, "height": 630})
     page.goto((DOCS / "index.html").as_uri(), wait_until="networkidle")
-    page.add_style_tag(content="nav{display:none!important}.hero{min-height:630px;display:grid;align-items:center}figcaption,.btn,#slow{display:none!important}")
-    page.evaluate("demo.at(3.6)")
+    page.add_style_tag(content="nav,.badges{display:none!important}.hero{min-height:630px;align-content:center}")
     page.screenshot(path=DOCS / "share.png")
-
-    page.add_style_tag(content="#slow{display:block!important}#stage{position:fixed;inset:0 auto auto 0;width:760px;z-index:9;border-radius:0}")
+    page.goto((Path(__file__).parent / "demo.html").resolve().as_uri(), wait_until="networkidle")
     frames, end = [], page.evaluate("demo.END")
 
     def shoot(t: float, seconds: float) -> float:

@@ -27,6 +27,7 @@ dependencies = []
 [project.urls]
 Homepage = "https://devrajsinh-jhala.github.io/evalskim/"
 Repository = "https://github.com/Devrajsinh-Jhala/evalskim"
+Changelog = "https://github.com/Devrajsinh-Jhala/evalskim/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Devrajsinh-Jhala/evalskim/issues"
 
 [project.optional-dependencies]

@@ -149,6 +149,8 @@ pytest -n auto
 cargo test
 ```
 
-Found a problem, or a log it can't read? [Open an issue](https://github.com/Devrajsinh-Jhala/evalskim/issues).
+The [contributing guide](https://github.com/Devrajsinh-Jhala/evalskim/blob/main/CONTRIBUTING.md) has the rest, and the
+[changelog](https://github.com/Devrajsinh-Jhala/evalskim/blob/main/CHANGELOG.md) lists what each version added. Found a
+problem, or a log it can't read? [Open an issue](https://github.com/Devrajsinh-Jhala/evalskim/issues).
 
 MIT licence. evalskim is an independent project and not part of Inspect AI.

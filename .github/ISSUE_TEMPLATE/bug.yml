@@ -1,0 +1,22 @@
+name: Something is wrong
+description: evalskim failed, or gave a different answer from Inspect
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Logs can hold private text. Please don't attach one unless you are sure anyone may read it."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the code you ran and the full error message, if there was one.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: evalskim, Python, your system, and the Inspect version that wrote the log if you know it.
+      placeholder: evalskim 0.1.1, Python 3.12, Windows 11, Inspect 0.3.299
+    validations:
+      required: true
