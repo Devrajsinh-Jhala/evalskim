@@ -12,8 +12,8 @@ columns you asked for, and reads several samples at once. It is written in Rust 
 pip install evalskim            # add [pandas] or [polars] for to_pandas() or to_polars()
 ```
 
-If pip can't find it, the first release isn't out yet. Until then, install it from here, which needs [Rust](https://rustup.rs)
-and a C compiler: `pip install git+https://github.com/Devrajsinh-Jhala/evalskim`
+There are ready-made packages for Windows, Linux and Apple Silicon Macs. On an Intel Mac, pip builds it from source, which
+needs [Rust](https://rustup.rs) and a C compiler.
 
 ```python
 import evalskim

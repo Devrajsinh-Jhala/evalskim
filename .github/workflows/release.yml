@@ -21,7 +21,6 @@ jobs:
           - { name: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64, manylinux: auto, try: true }
           - { name: linux-musl-x86_64, os: ubuntu-latest, target: x86_64, manylinux: musllinux_1_2, try: false }
           - { name: macos-arm64, os: macos-latest, target: aarch64, manylinux: "off", try: true }
-          - { name: macos-x86_64, os: macos-latest, target: x86_64, manylinux: "off", try: false }
           - { name: windows-x86_64, os: windows-latest, target: x64, manylinux: "off", try: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
