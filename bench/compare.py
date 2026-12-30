@@ -20,6 +20,22 @@ QUESTIONS = ("calls per tool", "all message text", "everything")
 UNUSED = {"events", "events_data", "attachments", "store", "output"}
 
 
+def conversations(samples: int, turns: int, words: int):
+    """Consume each conversation before requesting the next. The demo test uses the same random draws."""
+    r = random.Random(7)
+    vocabulary = ["".join(r.choices("abcdefghijklmnopqrstuvwxyz_/.", k=r.randint(3, 11))) for _ in range(6000)]
+
+    def text(n: int) -> str:
+        return " ".join(r.choices(vocabulary, k=n))
+
+    def steps():
+        for _ in range(turns):
+            yield r.choice(["bash", "python", "text_editor"]), text(15), text(40), text(words)
+
+    for _ in range(samples):
+        yield text(150), steps()
+
+
 def make(path: Path, samples: int, turns: int, words: int) -> None:
     from inspect_ai.event import ModelEvent
     from inspect_ai.log import EvalConfig, EvalDataset, EvalLog, EvalSample, EvalSpec, write_eval_log
@@ -27,27 +43,21 @@ def make(path: Path, samples: int, turns: int, words: int) -> None:
     from inspect_ai.scorer import Score
     from inspect_ai.tool import ToolCall
 
-    r = random.Random(7)
-    vocabulary = ["".join(r.choices("abcdefghijklmnopqrstuvwxyz_/.", k=r.randint(3, 11))) for _ in range(6000)]
-
-    def text(n: int) -> str:
-        return " ".join(r.choices(vocabulary, k=n))
-
-    def sample(s: int) -> EvalSample:
-        messages = [ChatMessageUser(content=text(150))]
+    def sample(s, question, steps) -> EvalSample:
+        messages = [ChatMessageUser(content=question)]
         events = []
-        for t in range(turns):
-            tool = r.choice(["bash", "python", "text_editor"])
-            call = ToolCall(id=f"{s}-{t}", function=tool, arguments={"cmd": text(15)})
-            reply = ChatMessageAssistant(content=text(40), tool_calls=[call])
+        for t, (tool, command, content, result) in enumerate(steps):
+            call = ToolCall(id=f"{s}-{t}", function=tool, arguments={"cmd": command})
+            reply = ChatMessageAssistant(content=content, tool_calls=[call])
             output = ModelOutput.from_content("mockllm/model", reply.text)
             events.append(ModelEvent(model="mockllm/model", input=list(messages), tools=[], tool_choice="auto", config=GenerateConfig(), output=output))
-            messages += [reply, ChatMessageTool(content=text(words), tool_call_id=call.id, function=tool)]
+            messages += [reply, ChatMessageTool(content=result, tool_call_id=call.id, function=tool)]
         return EvalSample(id=f"s{s}", epoch=1, input="task", target="", messages=messages, events=events, scores={"acc": Score(value=s % 2)})
 
     dataset = EvalDataset(samples=samples, sample_ids=[f"s{s}" for s in range(samples)])
     spec = EvalSpec(created="2026-12-30T00:00:00+00:00", task="bench", dataset=dataset, model="mockllm/model", config=EvalConfig())
-    write_eval_log(EvalLog(eval=spec, status="success", samples=[sample(s) for s in range(samples)]), str(path))
+    runs = [sample(s, question, steps) for s, (question, steps) in enumerate(conversations(samples, turns, words))]
+    write_eval_log(EvalLog(eval=spec, status="success", samples=runs), str(path))
 
 
 def peak_megabytes() -> float:

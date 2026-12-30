@@ -85,7 +85,7 @@ footer{background:#191813;color:#d9d6cb;padding-block:44px;font-size:15.5px}foot
     <div class="row"><a class="btn k" href="#start">Get started</a><a class="btn" href="#video">Watch the video</a></div>
     <div class="badges"><a href="https://pypi.org/project/evalskim/"><img alt="Latest version on PyPI" src="https://img.shields.io/pypi/v/evalskim?color=1d3fff" height="20"></a><a href="https://pypi.org/project/evalskim/"><img alt="Supported Python versions" src="https://img.shields.io/pypi/pyversions/evalskim?color=1d3fff" height="20"></a><a href="https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/ci.yml"><img alt="Test status" src="https://github.com/Devrajsinh-Jhala/evalskim/actions/workflows/ci.yml/badge.svg?branch=main" height="20"></a><a href="https://github.com/Devrajsinh-Jhala/evalskim/blob/main/LICENSE"><img alt="MIT licence" src="https://img.shields.io/pypi/l/evalskim?color=1d3fff" height="20"></a></div>
   </div>
-  <figure class="pic"><div role="img" aria-label="A page of a long log with the tools the AI used marked in yellow, and in front of it the table evalskim makes: text_editor 4,012 times, python 4,001 times, bash 3,987 times, found in 0.09 seconds.">
+  <figure class="pic"><div role="img" aria-label="A page of a long log with the tools the AI used marked in yellow, and in front of it the table evalskim makes: text_editor 4,049 times, bash 4,035 times, python 3,916 times, found in 0.09 seconds.">
     <div class="sheet"><p>{"role": "user", "content": "Fix the login bug"}
 {"role": "assistant", "content": "Looking now"
  "tool": <i>"bash"</i>, "input": "pytest -q"}
@@ -104,7 +104,7 @@ footer{background:#191813;color:#d9d6cb;padding-block:44px;font-size:15.5px}foot
 {"role": "assistant", "content": "On it"
  "tool": <i>"bash"</i>, "input": "time ./search"}
 {"role": "tool", "content": "0.040"}</p></div>
-    <div class="card"><b>Which tools did the AI use most?</b><span>text_editor<strong>4,012</strong></span><span>python<strong>4,001</strong></span><span>bash<strong>3,987</strong></span><em>Found in 0.09 seconds</em></div>
+    <div class="card"><b>Which tools did the AI use most?</b><span>text_editor<strong>4,049</strong></span><span>bash<strong>4,035</strong></span><span>python<strong>3,916</strong></span><em>Found in 0.09 seconds</em></div>
   </div><figcaption>The counts and time are from our speed test with 120 made-up runs. The log text is an example.</figcaption></figure>
 </header>
 
@@ -145,7 +145,16 @@ print(calls["function"].value_counts())</code></pre></li>
 
 <section class="w" id="speed">
   <h2>Speed and memory</h2>
-  <p class="lead">The same three questions, asked with evalskim and with Inspect's own reader.</p>
+  <p class="lead">The same questions, asked with evalskim and with Inspect's own reader.</p>
+  <h3 style="margin-top:32px;font-size:24px">Real logs</h3>
+  <p>Six small public logs from <a href="https://github.com/meridianlabs-ai/inspect_scout/tree/6e5d88bdbc254773df55b40545101d8e07e6c2c8/tests/recorder/logs">Inspect Scout</a> and <a href="https://github.com/METR/inspect-action/tree/564a080fcf47904b6e336c06c8ac0e67a5b710fa/tests">METR</a>, with 228 test runs between them.</p>
+  <div class="tb"><table><thead><tr><th scope="col">Question</th><th scope="col" class="n us">evalskim 0.1.2</th><th scope="col" class="n">Inspect</th><th scope="col" class="n">Faster</th></tr></thead><tbody>
+    <tr><th scope="row">Count the tools used</th><td class="n us"><b>0.023 s</b></td><td class="n">1.42 s</td><td class="n big">62x</td></tr>
+    <tr><th scope="row">Read all four tables</th><td class="n us"><b>0.027 s</b></td><td class="n">1.35 s</td><td class="n big">51x</td></tr>
+  </tbody></table></div>
+  <p class="small">Every row matched Inspect: 228 runs, 793 messages, 70 tool calls and 228 scores. Each time is the middle of 11 tries on a 4-core laptop. Inspect also loads events here, which evalskim skips. Version 0.1.2 is about three times faster than 0.1.1 on these logs. <a href="https://github.com/Devrajsinh-Jhala/evalskim/blob/main/bench/public.py">Run this test yourself</a>.</p>
+  <h3 style="margin-top:44px;font-size:24px">Bigger, made-up logs</h3>
+  <p>Measured with evalskim 0.1.1. On these sizes, 0.1.2 is about the same or a little faster.</p>
   <div class="tb"><table><thead><tr><th scope="col">Question</th><th scope="col" class="n us">evalskim</th><th scope="col" class="n">Inspect</th><th scope="col" class="n">Faster</th></tr></thead><tbody id="bench"></tbody></table></div>
   <p class="small">Each time is the middle of three tries, and the memory is the most used. The logs are made up, with random words as text, and were timed on a 4-core laptop with Inspect 0.3.299, so yours will differ. A single huge run gains less, because evalskim gets much of its speed from reading several runs at once. For “load everything”, Inspect also loads events, which evalskim skips. Inspect's own table function, <code>messages_df</code>, took over 30 seconds on the first log on the same laptop and returns extra rows, so it is not in the table. <a href="https://github.com/Devrajsinh-Jhala/evalskim/blob/main/bench/compare.py">Run the test yourself</a>.</p>
 </section>
@@ -174,7 +183,7 @@ print(calls["function"].value_counts())</code></pre></li>
   <h2>Common questions</h2>
   <div>
     <details open><summary>Does my data leave my computer?</summary><p>No. evalskim reads the file on your computer and never sends it anywhere. It also never changes the log.</p></details>
-    <details><summary>How do I know the answers are right?</summary><p>The tests compare every row with Inspect's own reader, on logs from three Inspect versions and 40 sets of random runs. They also feed it thousands of damaged files, which must give a clear error and never a crash. They run on Windows, Linux and macOS whenever the code changes.</p></details>
+    <details><summary>How do I know the answers are right?</summary><p>The tests compare every row with Inspect's own reader, on logs from three Inspect versions and 40 sets of random runs. Every row of six public logs matches too. They also feed it thousands of damaged files, which must give a clear error and never a crash. They run on Windows, Linux and macOS whenever the code changes.</p></details>
     <details><summary>Why is it fast?</summary><p>It is written in Rust, a language made for speed. It reads the log through a small window instead of loading it whole, skips the parts you didn't ask for, and works on several runs at once.</p></details>
     <details><summary>Do I need Rust or Inspect to use it?</summary><p>No. On Windows, Linux and macOS, <code>pip install evalskim</code> is all you need.</p></details>
     <details><summary>How can I help?</summary><p>Try it on your own logs and <a href="https://github.com/Devrajsinh-Jhala/evalskim/issues">report anything that looks wrong</a>. To change the code, start with the <a href="https://github.com/Devrajsinh-Jhala/evalskim/blob/main/CONTRIBUTING.md">contributing guide</a>.</p></details>
@@ -193,7 +202,7 @@ const asks=[
 ["Which tools did the AI use most?",'calls = evalskim.tool_calls("example.eval").to_pandas()\ncalls["function"].value_counts()',["Tool","Times used"],[["bash (ran a command)","43"],["text_editor (edited a file)","19"],["python (ran Python code)","15"]]],
 ["How many attempts worked?",'scores = evalskim.scores("example.eval").to_pandas()\nscores["value"].value_counts()',["Result","Attempts"],[["C (correct)","10"],["I (incorrect)","2"]]],
 ["Which job used the most tokens?",'runs = evalskim.samples("example.eval").to_pandas()\nruns.groupby("sample_id")["total_tokens"].sum()',["Job","Tokens"],[["fix-login-bug","36,480"],["sales-chart","46,080"],["sort-photos","51,840"],["speed-up-search","36,480"]]],
-["What did the AI say at the end?",'m = evalskim.messages("example.eval").to_pandas()\nm = m[m["role"] == "assistant"]\nm.groupby("sample_id")["text"].last()',["Job","Last message"],[["fix-login-bug","I couldn't finish this one."],["sales-chart","I saved the chart as sales.png. March was the best month."],["sort-photos","All 48 photos are now in folders named by year."],["speed-up-search","I added an index, so a search now takes 40 ms instead of 900 ms."]]]];
+["What did the AI say on the last attempt?",'m = evalskim.messages("example.eval").to_pandas()\nm = m[m["role"] == "assistant"]\nm.groupby("sample_id")["text"].last()',["Job","Last message"],[["fix-login-bug","I couldn't finish this one."],["sales-chart","I saved the chart as sales.png. March was the best month."],["sort-photos","All 48 photos are now in folders named by year."],["speed-up-search","I added an index, so a search now takes 40 ms instead of 900 ms."]]]];
 const show=i=>{const [,code,head,rows]=asks[i],n=/^[\d,]+$/.test(rows[0][1])?' class="n"':'';
   $('out').innerHTML=`<pre tabindex="0"><code>${esc(code)}</code></pre><div class="tb"><table><thead><tr><th scope="col">${head[0]}</th><th scope="col"${n}>${head[1]}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td${n}>${n?`<b>${r[1]}</b>`:esc(r[1])}</td></tr>`).join('')}</tbody></table></div>`;
   [...$('qs').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))};

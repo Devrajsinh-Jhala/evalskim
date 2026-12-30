@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use arrow_array::{ArrayRef, LargeStringArray, RecordBatch};
 
@@ -16,8 +17,8 @@ use crate::table::Spec;
 use crate::zip::{self, Entry};
 use crate::{Error, Result};
 
-/// Samples are grouped until they unpack to about this much, so small ones share a batch.
-const UNIT_BYTES: u64 = 16 * 1024 * 1024;
+const MIN_UNIT: u64 = 256 * 1024;
+const MAX_UNIT: u64 = 16 * 1024 * 1024;
 
 /// Most of a sample held at once. Text that is kept goes straight on to its column.
 const BUFFER: u64 = 128 * 1024;
@@ -27,31 +28,47 @@ struct Sample {
     entry: Entry,
 }
 
+struct Unit {
+    samples: Range<usize>,
+    bytes: u64,
+}
+
 /// The samples of one or more logs, in order, split into units of work.
 pub struct Scan {
     files: Vec<PathBuf>,
     names: ArrayRef,
-    units: Vec<Vec<Sample>>,
+    samples: Vec<Sample>,
+    units: Vec<Unit>,
 }
 
 static NEVER: AtomicBool = AtomicBool::new(false);
 
 impl Scan {
     pub fn new(files: Vec<PathBuf>) -> Result<Self> {
-        let mut units: Vec<Vec<Sample>> = Vec::new();
-        let mut unit_bytes = u64::MAX;
+        let mut samples = Vec::new();
+        let mut total = 0u64;
         for (file, path) in files.iter().enumerate() {
             for entry in samples_in(path).map_err(|e| e.within(path.display()))? {
-                if unit_bytes >= UNIT_BYTES {
-                    units.push(Vec::new());
-                    unit_bytes = 0;
-                }
-                unit_bytes = unit_bytes.saturating_add(entry.size);
-                units.last_mut().expect("just pushed").push(Sample { file, entry });
+                total = total.saturating_add(entry.size);
+                samples.push(Sample { file, entry });
+            }
+        }
+        // Keep several workers busy even on a few MB of logs. The lower bound
+        // amortizes opening files and building Arrow batches for tiny samples.
+        let target = (total / 16).clamp(MIN_UNIT, MAX_UNIT);
+        let mut units = Vec::new();
+        let mut start = 0;
+        let mut bytes = 0u64;
+        for (i, sample) in samples.iter().enumerate() {
+            bytes = bytes.saturating_add(sample.entry.size);
+            if bytes >= target || i + 1 == samples.len() {
+                units.push(Unit { samples: start..i + 1, bytes });
+                start = i + 1;
+                bytes = 0;
             }
         }
         let names: LargeStringArray = files.iter().map(|p| Some(p.to_string_lossy())).collect();
-        Ok(Self { files, names: Arc::new(names), units })
+        Ok(Self { files, names: Arc::new(names), samples, units })
     }
 
     pub fn units(&self) -> usize {
@@ -59,7 +76,7 @@ impl Scan {
     }
 
     pub fn samples(&self) -> usize {
-        self.units.iter().map(Vec::len).sum()
+        self.samples.len()
     }
 
     /// Reads units `from..to` on up to `threads` threads. Returns, for each spec, one batch per
@@ -74,6 +91,18 @@ impl Scan {
     ) -> Result<Vec<Vec<RecordBatch>>> {
         let to = to.min(self.units.len());
         let count = to.saturating_sub(from);
+        if count == 0 {
+            return Ok(vec![Vec::new(); specs.len()]);
+        }
+        // No worker or channel for a small, single batch. Keep the polling path for
+        // long reads so Python can still deliver Ctrl+C while a worker is busy.
+        if count == 1 && self.units[from].bytes <= MIN_UNIT {
+            return Ok(self
+                .read_unit(from, specs, &NEVER)?
+                .into_iter()
+                .map(|b| if b.num_rows() == 0 { vec![] } else { vec![b] })
+                .collect());
+        }
         let next = AtomicUsize::new(from);
         let cancel = AtomicBool::new(false);
         let mut done: Vec<Option<Vec<RecordBatch>>> = (0..count).map(|_| None).collect();
@@ -82,7 +111,7 @@ impl Scan {
 
         std::thread::scope(|scope| {
             let (send, receive) = mpsc::channel();
-            for _ in 0..threads.clamp(1, count.max(1)) {
+            for _ in 0..threads.clamp(1, count) {
                 let (send, next, cancel) = (send.clone(), &next, &cancel);
                 scope.spawn(move || {
                     while !cancel.load(Ordering::Relaxed) {
@@ -94,8 +123,11 @@ impl Scan {
                 });
             }
             drop(send);
+            // Busy workers can finish batches faster than the timeout indefinitely.
+            let interval = Duration::from_millis(100);
+            let mut last_tick = Instant::now();
             loop {
-                match receive.recv_timeout(Duration::from_millis(100)) {
+                match receive.recv_timeout(interval.saturating_sub(last_tick.elapsed())) {
                     Ok((unit, Ok(batches))) => done[unit - from] = Some(batches),
                     Ok((unit, Err(error))) => {
                         // Report the first bad sample in log order. Later "cancelled" errors are ours.
@@ -103,13 +135,15 @@ impl Scan {
                             failed = Some((unit, error));
                         }
                     }
-                    Err(mpsc::RecvTimeoutError::Timeout) => {
-                        if !tick() {
-                            interrupted = true;
-                            cancel.store(true, Ordering::Relaxed);
-                        }
-                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+                if last_tick.elapsed() >= interval {
+                    if !interrupted && !tick() {
+                        interrupted = true;
+                        cancel.store(true, Ordering::Relaxed);
+                    }
+                    last_tick = Instant::now();
                 }
             }
         });
@@ -133,7 +167,7 @@ impl Scan {
 
     fn read_unit(&self, unit: usize, specs: &[Spec], cancel: &AtomicBool) -> Result<Vec<RecordBatch>> {
         let mut tables = Tables::new(specs);
-        for samples in self.units[unit].chunk_by(|a, b| a.file == b.file) {
+        for samples in self.samples[self.units[unit].samples.clone()].chunk_by(|a, b| a.file == b.file) {
             let file = samples[0].file;
             let path = &self.files[file];
             let log = File::open(path).map_err(|e| Error::from(e).within(path.display()))?;

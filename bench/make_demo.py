@@ -7,6 +7,7 @@ demo.html draws any moment of the demo on request, so the race in the GIF lasts 
 the measured times.
 """
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,7 +17,7 @@ from playwright.sync_api import sync_playwright
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 with sync_playwright() as p, tempfile.TemporaryDirectory() as folder:
-    browser = p.chromium.launch(channel="msedge")
+    browser = p.chromium.launch(channel=os.environ.get("DEMO_BROWSER", "msedge"))
     page = browser.new_page(viewport={"width": 1200, "height": 630})
     page.goto((DOCS / "index.html").as_uri(), wait_until="networkidle")
     page.add_style_tag(content="nav,.badges{display:none!important}.hero{min-height:630px;align-content:center}")

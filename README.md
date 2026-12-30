@@ -56,9 +56,9 @@ evalskim.scores("example.eval").to_pandas()["value"].value_counts()
 # Which task used the most tokens?
 evalskim.samples("example.eval").to_pandas().groupby("sample_id")["total_tokens"].sum()
 
-# What did the AI say at the end of each task?
+# What did the AI say at the end of each attempt?
 messages = evalskim.messages("example.eval").to_pandas()
-messages[messages["role"] == "assistant"].groupby("sample_id")["text"].last()
+messages[messages["role"] == "assistant"].groupby(["sample_id", "epoch"])["text"].last()
 ```
 
 ## What you can read
@@ -92,6 +92,31 @@ A damaged file raises `evalskim.LogError`, which names the log and the sample.
 
 ## Speed
 
+### Six public logs
+
+We checked all four tables against Inspect 0.3.299 on six published evaluation logs from
+[Inspect Scout](https://github.com/meridianlabs-ai/inspect_scout/tree/6e5d88bdbc254773df55b40545101d8e07e6c2c8/tests/recorder/logs)
+and [METR](https://github.com/METR/inspect-action/tree/564a080fcf47904b6e336c06c8ac0e67a5b710fa/tests).
+All 228 samples, 793 messages, 70 tool calls and 228 scores matched under the comparison rules below.
+
+| Question, across all six files | evalskim 0.1.2 | evalskim 0.1.1 | Inspect | Faster than Inspect |
+|---|---:|---:|---:|---:|
+| calls per tool | 23 ms | 74 ms | 1,421 ms | 62x |
+| all four tables | 27 ms | 83 ms | 1,352 ms | 51x |
+
+Medians of 11 warm runs on the laptop below, on battery, with the readers taking turns. The time includes opening the logs,
+but not imports, downloads or the correctness check. Inspect loads each file whole, events included, because on logs this
+small that is its fastest way. In other sessions 0.1.2 was between 2.2 and 3.7 times faster than 0.1.1. These are small logs,
+and all 70 calls come from one file. The gain comes from sharing the work better when a log has several samples, so a single
+large sample is no faster than before.
+
+From a checkout with the test dependencies installed, run
+[`python bench/public.py`](https://github.com/Devrajsinh-Jhala/evalskim/blob/main/bench/public.py). It downloads the six files
+from fixed commits, checks that they are unchanged, compares every row with Inspect and times the readers. Add `--offline` to
+use the files it already has.
+
+### Bigger, made-up logs (measured with evalskim 0.1.1)
+
 Median of 3 runs, peak memory of the whole process, against Inspect 0.3.299. "many" is 120 samples of 100 turns (63 MB
 unpacked). "long" is one sample of 2,000 turns (293 MB unpacked).
 
@@ -106,7 +131,7 @@ unpacked). "long" is one sample of 2,000 turns (293 MB unpacked).
 
 Read these with care:
 
-- The logs are made up, and the text in them is random words. Real logs will differ.
+- The logs in this table are made up, and the text in them is random words. Real logs will differ.
 - They were measured on a 4-core laptop (i5-8365U) on battery, with other programs open.
 - For "everything", Inspect also loads events, which evalskim doesn't read.
 - One sample is read on one thread, so a log with a single huge sample gains less.

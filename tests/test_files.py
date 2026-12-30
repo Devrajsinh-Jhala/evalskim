@@ -176,6 +176,19 @@ def test_pieces_folders_and_thread_counts_agree(tmp_path):
     assert [r for p in pieces for r in rows(p)] == want
 
 
+def test_medium_log_splits_work_without_splitting_samples(tmp_path):
+    # About 1 MB unpacked. Previously all of it went to a single worker.
+    messages = [{"role": "user", "content": "a" * 32_000}, {"role": "assistant", "content": "done"}]
+    log = write(tmp_path / "medium.eval", [sample(i, messages=messages) for i in range(36)])
+    pieces = list(evalskim.iter_tables("messages", log, ["sample_id", "message_index"], threads=1))
+    assert len(pieces) > 1
+    assert all(len(piece) % 2 == 0 for piece in pieces)
+    want = [{"sample_id": str(i), "message_index": index} for i in range(36) for index in [0, 1]]
+    assert [row for piece in pieces for row in rows(piece)] == want
+    assert rows(evalskim.messages(log, ["sample_id", "message_index"], threads=4)) == want
+    assert list(evalskim.iter_tables("tool_calls", log, threads=3)) == []
+
+
 def test_pandas_polars_and_pyarrow_agree():
     table = evalskim.scores(LOGS[0])
     want = rows(table)
