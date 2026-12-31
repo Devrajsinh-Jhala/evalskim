@@ -90,6 +90,36 @@ for piece in evalskim.iter_tables("messages", "logs/", columns=["text"]):
 
 A damaged file raises `evalskim.LogError`, which names the log and the sample.
 
+## For AI agents
+
+If an AI coding agent reads your logs for you, give it our
+[skill file](https://github.com/Devrajsinh-Jhala/evalskim/blob/main/skills/evalskim/SKILL.md). A skill is a short note that
+an agent reads before it starts a job. This one says when to use evalskim, what each table holds, and when to use Inspect
+instead. There is no server to set up.
+
+For Claude Code, install evalskim as above, then run this in your project folder:
+
+```sh
+curl --create-dirs -o .claude/skills/evalskim/SKILL.md https://raw.githubusercontent.com/Devrajsinh-Jhala/evalskim/main/skills/evalskim/SKILL.md
+```
+
+In Windows PowerShell, type `curl.exe` instead of `curl`. Then ask in plain words, such as "look at my eval results in
+logs/. How many runs were correct for each task?"
+
+We gave Claude Sonnet 5 seven questions about Inspect logs, three times each with the skill and three times without:
+
+| | With the skill | Without |
+|---|---:|---:|
+| Average time per question | 24 s | 44 s |
+| Right answers | 21 of 21 | 21 of 21 |
+| Tokens per question | 109,000 | 110,000 |
+
+So it saves time, but it didn't make answers more accurate. The time saved went from 45 seconds, on a log with 120 runs, to
+under one second, on a question that needs events, which evalskim doesn't read. Times and tokens are the average of the
+middle run for each question, and don't count installing evalskim. They leave out four slow runs without the skill, where the
+agent searched the whole drive for a file, so two questions have only one timed run without it. We wrote the questions
+ourselves, and the 120-run log is made up. Other agents and models may differ.
+
 ## Speed
 
 ### Six public logs

@@ -26,7 +26,7 @@ h1,h2,h3{font-weight:800;margin:0;line-height:1.1;letter-spacing:-.02em;text-wra
 h1{font-size:clamp(38px,4.6vw,58px);line-height:1.04}h2{font-size:clamp(28px,3vw,38px)}h3{font-size:20px;line-height:1.25;letter-spacing:-.01em}
 p{margin:12px 0 0;max-width:66ch;text-wrap:pretty}.lead{font-size:clamp(18px,1.5vw,20px);line-height:1.55;color:var(--soft)}
 a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1.5px}
-code,pre{font-family:var(--mono);font-size:.88em}pre code{font-size:1em}:not(pre)>code{background:var(--wash);border-radius:4px;padding:.1em .3em}
+code,pre{font-family:var(--mono);font-size:.88em;font-variant-ligatures:none}pre code{font-size:1em}:not(pre)>code{background:var(--wash);border-radius:4px;padding:.1em .3em}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 mark{background:linear-gradient(98deg,transparent .4em,var(--hi) .5em,var(--hi) calc(100% - .3em),transparent calc(100% - .2em));color:inherit;padding:0 .35em;margin:0 -.35em}
 .w{padding-inline:max(5vw,20px,50vw - 580px)}
@@ -53,6 +53,7 @@ video{display:block;width:100%;height:auto;margin-top:26px;border:1.5px solid va
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 40px;margin:32px 0 0;padding:0;list-style:none}.steps svg{display:block;width:100%;height:auto;background:var(--wash);border-radius:10px;margin-bottom:18px}.steps p{margin-top:6px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:28px 56px;align-items:start}
 .quick{margin:0;padding:0;list-style:none;display:grid;gap:24px}pre{margin:10px 0 0;padding:16px 18px;border-radius:8px;background:#191813;color:#fff;overflow-x:auto;font-size:14.5px;line-height:1.65}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 .qs{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.qs button{min-height:46px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;font-weight:600;font-size:15.5px;text-align:left}.qs button:hover{background:var(--wash)}.qs button[aria-pressed=true]{background:var(--hi)}
 .out{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:18px;align-items:start}.out pre{margin:0}.out .tb{margin:0}
 
@@ -73,7 +74,7 @@ footer{background:#191813;color:#d9d6cb;padding-block:44px;font-size:15.5px}foot
 </style>
 </head>
 <body>
-<nav class="w"><b><a href="#top">eval<mark>skim</mark></a></b><a href="#idea">What is it?</a><a href="#start">Quick start</a><a href="#speed">Speed</a><a href="#tables">Reference</a>
+<nav class="w"><b><a href="#top">eval<mark>skim</mark></a></b><a href="#idea">What is it?</a><a href="#start">Quick start</a><a href="#speed">Speed</a><a href="#tables">Reference</a><a href="#agents">For AI agents</a>
   <div class="btns"><a class="btn" href="https://pypi.org/project/evalskim/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 2 5v10l8 4 8-4V5zm0 2.200L15 5.700l-5 2.500-5-2.500zM3.800 7.300 9.100 10v6.600l-5.300-2.700zm7.100 9.300V10l5.300-2.700v6.600z"/></svg>PyPI</a><a class="btn k" href="https://github.com/Devrajsinh-Jhala/evalskim"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.080-.550-.170-.550-.380 0-.270.010-1.130.010-2.200 0-.750-.250-1.230-.540-1.480 1.780-.2 3.650-.880 3.650-3.950 0-.880-.310-1.590-.820-2.150.080-.2.360-1.020-.080-2.120 0 0-.670-.220-2.200.820-.640-.180-1.320-.270-2-.270-.680 0-1.360.090-2 .270-1.530-1.030-2.200-.820-2.200-.820-.440 1.100-.160 1.920-.080 2.120-.510.560-.820 1.280-.820 2.150 0 3.060 1.860 3.750 3.640 3.950-.230.2-.440.550-.510 1.070-.460.210-1.610.550-2.330-.660-.150-.240-.6-.830-1.230-.820-.670.010-.270.380.010.530.340.190.730.9.820 1.130.160.450.680 1.310 2.690.940 0 .670.010 1.300.010 1.490 0 .210-.150.450-.550.380A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8Z"/></svg>GitHub</a></div>
 </nav>
 
@@ -177,6 +178,25 @@ print(calls["function"].value_counts())</code></pre></li>
     <tr><th scope="row">Read older <code>.json</code> logs, or logs on <code>s3://</code></th><td class="us"><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
     <tr><th scope="row">Write or change logs</th><td class="us"><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
   </tbody></table></div>
+</section>
+
+<section class="w" id="agents">
+  <div class="cols">
+    <div><h2>For AI agents</h2><p class="lead">You can also let an AI coding agent read the logs for you. Give it our skill file, a short note it reads before it starts.</p><p>The note says when to use evalskim, what each table holds, and when to use Inspect instead. There is no server to set up. <a href="https://github.com/Devrajsinh-Jhala/evalskim/blob/main/skills/evalskim/SKILL.md">Read the skill file</a>.</p></div>
+    <ol class="quick">
+      <li><h3>Install evalskim</h3><pre tabindex="0"><code>pip install "evalskim[pandas]"</code></pre></li>
+      <li><h3>Add the skill to your project</h3><p>This is for Claude Code. Run it in your project folder. In Windows PowerShell, type <code>curl.exe</code> instead of <code>curl</code>.</p><pre tabindex="0" class="wrap"><code>curl --create-dirs -o .claude/skills/evalskim/SKILL.md https://raw.githubusercontent.com/Devrajsinh-Jhala/evalskim/main/skills/evalskim/SKILL.md</code></pre></li>
+      <li><h3>Ask in plain words</h3><p>“Look at my eval results in logs/. How many runs were correct for each task?”</p></li>
+    </ol>
+  </div>
+  <h3 style="margin-top:52px;font-size:24px">Does it help?</h3>
+  <p>It saves time. It didn't make the answers more accurate, because they were all right either way.</p>
+  <div class="tb"><table><thead><tr><th scope="col">Seven questions, three tries each</th><th scope="col" class="n us">With the skill</th><th scope="col" class="n">Without</th></tr></thead><tbody>
+    <tr><th scope="row">Average time per question</th><td class="n us big">24 s</td><td class="n">44 s</td></tr>
+    <tr><th scope="row">Right answers</th><td class="n us">21 of 21</td><td class="n">21 of 21</td></tr>
+    <tr><th scope="row">Tokens per question</th><td class="n us">109,000</td><td class="n">110,000</td></tr>
+  </tbody></table></div>
+  <p class="small">Tested with Claude Sonnet 5 in Claude Code. The time saved went from 45 seconds, on a log with 120 runs, to under one second, on a question that needs events, which evalskim doesn't read. Times and tokens are the average of the middle run for each question, and don't count installing evalskim. They leave out four slow runs without the skill, where the agent searched the whole drive for a file, so two questions have only one timed run without it. We wrote the questions ourselves, and the 120-run log is made up. Other agents and models may differ.</p>
 </section>
 
 <section class="w cols" id="faq">
